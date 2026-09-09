@@ -1,0 +1,14 @@
+{
+  "name": "footballsoccerapi/client",
+  "description": "Client for footballsoccerapi.com — 680,000 matches back to 2012, with prices, statistics and lineups.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.1",
+    "ext-curl": "*",
+    "ext-json": "*"
+  },
+  "autoload": {
+    "psr-4": { "FootballSoccerApi\\": "src/" }
+  }
+}
