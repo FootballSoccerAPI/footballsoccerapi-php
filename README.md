@@ -1,4 +1,4 @@
-# footballsoccerapi
+# FootballSoccerAPI.com - PHP SDK
 
 The official PHP client for [footballsoccerapi.com](https://footballsoccerapi.com) — 680,000
 matches back to 2012 across 158 countries, with kickoff prices, team statistics, lineups and live
