@@ -1,12 +1,24 @@
-# FootballSoccerAPI.com - PHP SDK
+# Football API for PHP
 
-The official PHP client for [footballsoccerapi.com](https://footballsoccerapi.com) — 680,000
-matches back to 2012 across 158 countries, with kickoff prices, team statistics, lineups and live
-scores.
+The official PHP client for the **[Football Soccer API](https://footballsoccerapi.com)**: football results since 2012, live scores, fixtures, league tables, lineups and team statistics from 158 countries.
 
-No dependencies. Curl and json, both of which PHP already has.
+```sh
+git clone https://github.com/FootballSoccerAPI/footballsoccerapi-php
+```
 
-There are two versions in here. Start with the simple one.
+```php
+require 'footballsoccerapi-php/src/autoload.php';
+
+$api = new FootballSoccerApi\Client(getenv('FSAPI_KEY'));
+
+foreach ($api->resultsYesterday(['country' => 'England'])['data'] as $m) {
+    echo "{$m['home_team_name']} {$m['home_goals']}-{$m['away_goals']} {$m['away_team_name']}\n";
+}
+```
+
+PHP 8.1 or newer, with curl and json. Nothing else is installed.
+
+There are two ways to use it: one file with three functions, or the full client with its own autoloader.
 
 ---
 
@@ -44,53 +56,24 @@ client below if you are building something that has to keep working.
 
 ## Your API key
 
-**The key is a string. `getenv()` wants the NAME of an environment variable, not the key itself.**
+A [free key](https://footballsoccerapi.com/free-key) takes a minute and needs no card. It reads yesterday, as one whole day, at 50 calls a day. [The plans](https://footballsoccerapi.com/pricing) add league tables, live scores, fixtures ahead and every season since 2012.
 
-This is the mistake everyone makes once, so it is worth spelling out.
-
-```php
-// WRONG — getenv is asked for a variable called "fsa_live_...", which does not exist
-$api = new Client(getenv('fsa_live_af1f2c1b6cc47a646e1d57b3524ea654'));
-
-// Right — the key, directly
-$api = new Client('fsa_live_af1f2c1b6cc47a646e1d57b3524ea654');
-
-// Better — the key stays out of the file
-$api = new Client(getenv('FSAPI_KEY'));
-```
-
-For the last one, set the variable when you run the script:
+Keep the key out of your code. Put it in the environment, and give `getenv()` the **name** of the variable, not the key itself:
 
 ```bash
-FSAPI_KEY=fsa_live_af1f2c1b6cc47a646e1d57b3524ea654 php your-script.php
-```
-
-Or for the whole session:
-
-```bash
-export FSAPI_KEY=fsa_live_af1f2c1b6cc47a646e1d57b3524ea654
+export FSAPI_KEY="the key from your account"
 php your-script.php
 ```
 
-The environment version is worth the extra step: a key in a file ends up in a repository, a
-screenshot or a support ticket eventually.
-
-For the simple client you can also set it at the top of `fsapi-simple.php`:
-
 ```php
-const FSAPI_KEY = 'fsa_live_...';
+$api = new Client(getenv('FSAPI_KEY'));
 ```
-
-**A free key takes a minute and needs no card:**
-[footballsoccerapi.com/free-key](https://footballsoccerapi.com/free-key). It reaches eleven
-endpoints on a one to seven day delay — enough to build something real before deciding whether to
-pay.
 
 ---
 
 ## The full client
 
-Same data, more handled for you. Clone it and require the autoloader; that is the installation.
+Same data, more handled for you. Copy `src` and load its autoloader:
 
 ```php
 require 'src/autoload.php';
@@ -107,8 +90,6 @@ foreach ($res['data'] as $m) {
 }
 ```
 
-Composer works if you use it, but nothing here needs it.
-
 ### Errors that explain themselves
 
 The API never sends a bare status code, and neither does this.
@@ -119,18 +100,20 @@ use FootballSoccerApi\{PlanRequiredException, RateLimitException};
 try {
     $api->live();
 } catch (PlanRequiredException $e) {
-    printf("Needs %s, you have %s — %s\n", $e->needsPlan(), $e->yourPlan(), $e->upgradeUrl());
+    printf("Needs %s, you have %s, %s\n", $e->needsPlan(), $e->yourPlan(), $e->upgradeUrl());
 } catch (RateLimitException $e) {
     printf("Wait %d seconds\n", $e->retryAfter);
 }
 ```
+
+Every one of them is an `ApiException`, with `$e->status`, `$e->errorCode` (stable, so branch on it) and `$e->requestId`.
 
 Rate limits are retried once by default using the API's own figure, because guessing a backoff
 when the response tells you the answer is worse for both sides. Pass `retryOnRateLimit: false` to
 handle it yourself.
 
 A response that is not JSON throws a `TransportException` saying so, rather than a confusing parse
-error — that means something between you and the API answered, usually a proxy or a challenge
+error, that means something between you and the API answered, usually a proxy or a challenge
 page, and knowing which layer failed saves an hour.
 
 ### Walking large sets
@@ -153,7 +136,7 @@ $matches = $api->matchesByIds(['mt_0CXSZRJ', 'mt_087EP2A', /* ... */]);
 ```
 
 Each id costs one call against your rate limit, the same as fetching them separately. What
-batching saves is round trips, not quota — on a slow connection or from a serverless function that
+batching saves is round trips, not quota, on a slow connection or from a serverless function that
 is still often the difference between a page that loads and one that times out.
 
 ### The meta comes back with the data
@@ -174,32 +157,28 @@ stops a figure being quoted without its base.
 ## Examples
 
 ```bash
-export FSAPI_KEY=your_key
-
 php examples/simple.php            # the simple client, start to finish
-php examples/quickstart.php        # recent results, with prices
+php examples/quickstart.php        # recent results
 php examples/walk-a-season.php     # walk a season with the cursor
 php examples/home-advantage.php    # does home advantage differ by country?
 ```
 
-The last one reproduces a study from [the Lab](https://footballsoccerapi.com/lab). It is here so
-you can check the figure rather than take our word for it.
+`quickstart.php` runs on a free key. The others read a whole season, so they need the Archive plan.
 
 ---
 
 ## Ids
 
-Ids carry their type — `mt_` for a match, `lg_` for a competition, `tm_` for a club, `vn_` for a
+Ids carry their type, `mt_` for a match, `lg_` for a competition, `tm_` for a club, `vn_` for a
 ground. A club id passed where a competition belongs fails loudly instead of quietly returning the
 wrong thing, and raw integers are refused.
 
 ## What is in the archive
 
-680,916 matches from July 2012, across 928 competitions and 16,621 clubs. Kickoff prices on 53.7%,
-full-time results on 97.1%, team statistics on 132,441 matches, lineups and formations on 116,309.
+Matches from July 2012 onwards across more than 900 competitions, with goals, cards, corners, shots, possession, lineups, formations, referees and grounds where the competition publishes them. [Live counts are on the coverage page](https://footballsoccerapi.com/documentation/coverage).
 
 Coverage varies by competition, and **every competition and season publishes its own fill rate per
-field**. That is the figure to build against rather than an archive-wide average — a field can be
+field**. That is the figure to build against rather than an archive-wide average, a field can be
 near complete in one competition and absent from another.
 
 A field we do not hold comes back as `null` rather than vanishing from the response, so nothing on
@@ -212,8 +191,8 @@ your side changes as coverage grows.
   [Postman collection](https://footballsoccerapi.com/v1/postman.json), both generated from the same
   registry as the documentation so they cannot drift from it
 - [Status](https://footballsoccerapi.com/status)
-- [Support](https://footballsoccerapi.com/support) — a person reads every ticket
+- [Support](https://footballsoccerapi.com/support), a person reads every ticket
 
 ## Licence
 
-MIT.
+MIT, see [LICENSE](LICENSE). The data is under the [API's terms](https://footballsoccerapi.com/terms).

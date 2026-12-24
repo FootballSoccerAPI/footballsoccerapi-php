@@ -16,6 +16,8 @@ namespace FootballSoccerApi;
  */
 final class Client
 {
+    public const VERSION = '1.0.0';
+
     private string $key;
     private string $base;
     private bool $retryOnRateLimit;
@@ -59,6 +61,15 @@ final class Client
      */
     public function request(string $path, array $params = []): array
     {
+        return $this->ask($path, $params, $this->retryOnRateLimit);
+    }
+
+    /**
+     * @param  array<string,mixed> $params
+     * @return array{data:mixed,meta:array<string,mixed>}
+     */
+    private function ask(string $path, array $params, bool $retry): array
+    {
         $clean = [];
         foreach ($params as $k => $v) {
             if ($v === null || $v === '') {
@@ -79,6 +90,7 @@ final class Client
             CURLOPT_HTTPHEADER     => [
                 'X-API-Key: ' . $this->key,
                 'Accept: application/json',
+                'User-Agent: footballsoccerapi-php/' . self::VERSION,
             ],
         ]);
 
@@ -99,7 +111,7 @@ final class Client
         $json = json_decode($body, true);
 
         /* A non-JSON body means something in front of the API answered rather
-           than the API itself — a proxy, or a challenge page. Saying so saves
+           than the API itself, a proxy, or a challenge page. Saying so saves
            an hour spent debugging the wrong layer. */
         if (!is_array($json)) {
             throw new TransportException($status, 'unexpected_response',
@@ -108,7 +120,15 @@ final class Client
         }
 
         if ($status >= 400) {
-            $this->throwFor($status, $json, $headers, $path, $params);
+            $wait = max(1, (int) ($headers['retry-after'] ?? 1));
+
+            /* Tried once more after a short wait, using the API's own figure.
+               A day's allowance that is spent asks for hours, so that is not waited for. */
+            if ($status === 429 && $retry && $wait <= 60) {
+                sleep($wait);
+                return $this->ask($path, $params, false);
+            }
+            $this->throwFor($status, $json, $wait);
         }
 
         $this->lastMeta = $json['meta'] ?? [];
@@ -116,31 +136,15 @@ final class Client
         return ['data' => $json['data'] ?? null, 'meta' => $this->lastMeta];
     }
 
-    /**
-     * @param array<string,mixed> $json
-     * @param array<string,string> $headers
-     * @param array<string,mixed> $params
-     */
-    private function throwFor(int $status, array $json, array $headers,
-                              string $path, array $params): void
+    /** @param array<string,mixed> $json */
+    private function throwFor(int $status, array $json, int $wait): never
     {
-        $e   = $json['error'] ?? [];
-        $id  = $json['meta']['request_id'] ?? null;
-        $msg = (string) ($e['message'] ?? 'Request failed with ' . $status);
+        $e    = $json['error'] ?? [];
+        $id   = $json['meta']['request_id'] ?? null;
+        $msg  = (string) ($e['message'] ?? 'Request failed with ' . $status);
         $code = (string) ($e['code'] ?? 'unknown');
 
         if ($status === 429) {
-            $wait = max(1, (int) ($headers['retry-after'] ?? 1));
-
-            /* Retried once, using the API's own figure. Guessing a backoff
-               when the response says exactly how long to wait is worse for
-               both sides. */
-            if ($this->retryOnRateLimit) {
-                sleep($wait);
-                $this->request($path, $params);
-                return;
-            }
-
             $ex = new RateLimitException($status, $code, $msg, $id, $e);
             $ex->retryAfter = $wait;
             throw $ex;
@@ -191,7 +195,7 @@ final class Client
      * Several matches in one request.
      *
      * Chunked to fifty because that is the limit, so a longer list is handled
-     * rather than refused. Each id costs one call against your rate limit —
+     * rather than refused. Each id costs one call against your rate limit:
      * what batching saves is round trips, not quota.
      *
      * @param  string[] $matchIds
@@ -227,7 +231,7 @@ final class Client
      * Uses the cursor rather than page numbers. A cursor pages by sort
      * position, so the ten-thousandth page is as quick as the first and a
      * match arriving mid-walk cannot shift the boundary and make you skip a
-     * row — which counting pages yourself will eventually do.
+     * row, which counting pages yourself will eventually do.
      *
      * @return \Generator<int,array<string,mixed>>
      */
@@ -236,7 +240,7 @@ final class Client
         $cursor = null;
 
         do {
-            $res = $this->matches($filters + ['limit' => $filters['limit'] ?? 500]
+            $res = $this->matches($filters + ['limit' => $filters['limit'] ?? 100]
                                   + ($cursor !== null ? ['cursor' => $cursor] : []));
 
             foreach ((array) $res['data'] as $row) {
@@ -247,7 +251,32 @@ final class Client
         } while ($cursor !== null && $cursor !== '');
     }
 
+    /** Every result of yesterday. The main call of a free key. */
+    public function resultsYesterday(array $params = []): array
+    {
+        return $this->request('/v1/results/yesterday', $params);
+    }
+
+    /** The latest results your plan reads. */
+    public function resultsLatest(array $params = []): array
+    {
+        return $this->request('/v1/results/latest', $params);
+    }
+
+    /** What is still to be played. */
+    public function fixturesUpcoming(array $params = []): array
+    {
+        return $this->request('/v1/fixtures/upcoming', $params);
+    }
+
     /* ----------------------------------------------------------------- clubs */
+
+    /** Find a club by name, in any spelling. */
+    public function teams(array $params = []): array
+    {
+        return $this->request('/v1/teams', $params);
+    }
+
 
     public function team(string $teamId): array
     {

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * footballsoccerapi.com — the simple version.
+ * footballsoccerapi.com: the simple version.
  *
  * One file, two functions, no classes, no namespaces, no autoloader, nothing
  * to install. Drop it next to your script, require it, and go.
@@ -10,8 +10,8 @@ declare(strict_types=1);
  *   require 'fsapi-simple.php';
  *   $matches = fsapi_get('/v1/matches', ['country' => 'England', 'limit' => 5]);
  *
- * The full client in src/ does more — typed exceptions, cursor walking, batch
- * chunking — and you should use it if you are building something that has to
+ * The full client in src/ does more, typed exceptions, cursor walking, batch
+ * chunking, and you should use it if you are building something that has to
  * keep working. This is for the other case: a script, a cron job, a quick
  * check of whether the data is what you need before you commit to anything.
  *
@@ -71,7 +71,7 @@ function fsapi_call(string $path, array $params = []): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT        => 30,
-        CURLOPT_HTTPHEADER     => ['X-API-Key: ' . $key, 'Accept: application/json'],
+        CURLOPT_HTTPHEADER     => ['X-API-Key: ' . $key, 'Accept: application/json', 'User-Agent: footballsoccerapi-php/1.0.0'],
     ]);
 
     $body   = curl_exec($ch);
@@ -85,7 +85,7 @@ function fsapi_call(string $path, array $params = []): array
 
     $json = json_decode((string) $body, true);
 
-    /* Not JSON means something other than the API answered — a proxy, or a
+    /* Not JSON means something other than the API answered, a proxy, or a
        challenge page. Worth saying, because it sends you to the right layer. */
     if (!is_array($json)) {
         throw new RuntimeException(
@@ -125,7 +125,7 @@ function fsapi_walk(string $path, array $params = []): Generator
     $cursor = null;
 
     do {
-        $res = fsapi_call($path, $params + ['limit' => $params['limit'] ?? 500]
+        $res = fsapi_call($path, $params + ['limit' => $params['limit'] ?? 100]
                           + ($cursor !== null ? ['cursor' => $cursor] : []));
 
         foreach ((array) $res['data'] as $row) {

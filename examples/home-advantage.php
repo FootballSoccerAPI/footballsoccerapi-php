@@ -6,9 +6,9 @@ declare(strict_types=1);
  *
  * A real question with a real answer, in forty lines and five calls. This is
  * the study on the Lab page, reproduced here so you can check the figure
- * rather than take our word for it — which is the point of publishing it.
+ * rather than take our word for it, which is the point of publishing it.
  *
- * Runs on a free key.
+ * Needs the Archive plan.
  *
  *   FSAPI_KEY=your_key php examples/home-advantage.php
  */
@@ -62,7 +62,7 @@ foreach ($rows as $r) {
 }
 
 /* The ranking is not the interesting part. If home advantage were a fact about
-   football it would be the same everywhere — it is not, and the travel column
+   football it would be the same everywhere, it is not, and the travel column
    is one of the reasons worth testing. */
 if (count($rows) > 1) {
     printf("\n%.1f points between the strongest and weakest home advantage.\n",
