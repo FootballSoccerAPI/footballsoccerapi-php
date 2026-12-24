@@ -3,11 +3,11 @@
 The official PHP client for the **[Football Soccer API](https://footballsoccerapi.com)**: football results since 2012, live scores, fixtures, league tables, lineups and team statistics from 158 countries.
 
 ```sh
-git clone https://github.com/FootballSoccerAPI/footballsoccerapi-php
+composer require footballsoccerapi/client
 ```
 
 ```php
-require 'footballsoccerapi-php/src/autoload.php';
+require 'vendor/autoload.php';
 
 $api = new FootballSoccerApi\Client(getenv('FSAPI_KEY'));
 
@@ -18,7 +18,7 @@ foreach ($api->resultsYesterday(['country' => 'England'])['data'] as $m) {
 
 PHP 8.1 or newer, with curl and json. Nothing else is installed.
 
-There are two ways to use it: one file with three functions, or the full client with its own autoloader.
+No Composer? There are two ways to use it without: one file with three functions, or the full client with its own autoloader.
 
 ---
 
@@ -73,7 +73,7 @@ $api = new Client(getenv('FSAPI_KEY'));
 
 ## The full client
 
-Same data, more handled for you. Copy `src` and load its autoloader:
+Same data, more handled for you. With Composer, load `vendor/autoload.php`. Without it, copy `src` and load its own autoloader:
 
 ```php
 require 'src/autoload.php';
